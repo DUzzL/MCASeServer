@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "mcaseserver",
+  "version": "${version}",
+  "name": "MCASeServer",
+  "description": "MCA Selector as a server-side web panel for operators: view, select, filter and safely edit world data without downloading the world.",
+  "environment": "server",
+  "entrypoints": {
+    "server": [
+      "de.mcaseserver.fabric.McaseServerMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "mixins": [
+    "mcaseserver.mixins.json"
+  ]
+}

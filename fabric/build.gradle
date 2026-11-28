@@ -1,0 +1,97 @@
+plugins {
+	id 'net.fabricmc.fabric-loom'
+}
+
+base {
+	archivesName = 'MCASeServer'
+}
+
+loom {
+	runs {
+		server {
+			// Dev server lives in fabric/run (git-ignored).
+			runDir = 'run'
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+
+	// Own non-mod modules, shipped as nested jars (jar-in-jar).
+	implementation project(':core')
+	implementation project(':web')
+	include project(':core')
+	include project(':web')
+	// Groovy runtime used by core (script features); a plain implementation dependency is not bundled by include.
+	include "org.apache.groovy:groovy:${groovy_version}"
+}
+
+def isWindows = System.getProperty('os.name').toLowerCase().contains('windows')
+def npm = isWindows ? 'npm.cmd' : 'npm'
+def frontendDir = rootProject.file('frontend')
+
+def frontendInstall = tasks.register('frontendInstall', Exec) {
+	group = 'frontend'
+	description = 'Installs pinned frontend build tools (no install scripts).'
+	workingDir = frontendDir
+	commandLine npm, 'ci', '--ignore-scripts', '--no-audit', '--no-fund'
+	inputs.file(new File(frontendDir, 'package-lock.json'))
+	outputs.dir(new File(frontendDir, 'node_modules'))
+}
+
+def frontendBuild = tasks.register('frontendBuild', Exec) {
+	group = 'frontend'
+	description = 'Type-checks and bundles the web panel.'
+	dependsOn frontendInstall
+	workingDir = frontendDir
+	commandLine npm, 'run', 'ci-build'
+	inputs.dir(new File(frontendDir, 'src'))
+	inputs.files(new File(frontendDir, 'build.mjs'), new File(frontendDir, 'test.mjs'), new File(frontendDir, 'tsconfig.json'), new File(frontendDir, 'package-lock.json'))
+	outputs.dir(new File(frontendDir, 'dist'))
+}
+
+def modVersion = project.version.toString()
+def jarBaseName = base.archivesName.get()
+
+processResources {
+	inputs.property 'version', modVersion
+	filesMatching('fabric.mod.json') {
+		expand 'version': modVersion
+	}
+	from(frontendBuild) {
+		into 'web'
+	}
+}
+
+jar {
+	from(rootProject.file('LICENSE')) {
+		rename { "${it}_${jarBaseName}" }
+	}
+	from(rootProject.file('THIRD_PARTY_LICENSES'))
+}
+
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = 'mcaseserver-gametest'
+		enableGameTests = true
+		enableClientGameTests = false
+		// Accepts the Minecraft EULA inside the test run directory only (never in the repository).
+		eula = true
+	}
+}
+
+// Headless server GameTests: `./gradlew :fabric:runGameTest` (exit code != 0 on any failed test). Every run starts from
+// a fresh world and a config that keeps the web panel off (no port binding, no audit files).
+tasks.named('runGameTest') {
+	doFirst {
+		def dir = layout.projectDirectory.dir(loom.runs.getByName('gameTest').runDir).asFile
+		['world', 'config', 'logs', 'mcaseserver', 'mcaseserver-gametest'].each { delete new File(dir, it) }
+		def config = new File(dir, 'config/mcaseserver.json')
+		config.parentFile.mkdirs()
+		config.text = '{"enabled": false}\n'
+	}
+}

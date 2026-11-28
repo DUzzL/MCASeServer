@@ -1,0 +1,18 @@
+plugins {
+	id 'java-library'
+}
+
+// core must stay free of Minecraft, Fabric and Netty dependencies (see docs/architecture.md section 3.1).
+dependencies {
+	// LZ4 region compression; provided by the Minecraft server at runtime, never bundled.
+	compileOnly "at.yawk.lz4:lz4-java:${lz4_version}"
+	testImplementation "at.yawk.lz4:lz4-java:${lz4_version}"
+	// JSON for bundled colour mapping data; provided by the Minecraft server at runtime, never bundled.
+	compileOnly "com.google.code.gson:gson:${gson_version}"
+	testImplementation "com.google.code.gson:gson:${gson_version}"
+
+	// Groovy for the optional script features (disabled by default); shipped jar-in-jar by the fabric module.
+	implementation "org.apache.groovy:groovy:${groovy_version}"
+
+	testImplementation "net.jqwik:jqwik:${jqwik_version}"
+}

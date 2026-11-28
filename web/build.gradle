@@ -1,0 +1,28 @@
+plugins {
+	id 'java-library'
+}
+
+dependencies {
+	api project(':core')
+
+	// Provided by the Minecraft server at runtime; never bundled.
+	compileOnly "io.netty:netty-codec-http:${netty_version}"
+	compileOnly "io.netty:netty-handler:${netty_version}"
+
+	// JSON; provided by the Minecraft server at runtime, never bundled.
+	compileOnly "com.google.code.gson:gson:${gson_version}"
+	compileOnly "org.slf4j:slf4j-api:${slf4j_version}"
+
+	testImplementation "io.netty:netty-codec-http:${netty_version}"
+	testImplementation "io.netty:netty-handler:${netty_version}"
+	testImplementation "com.google.code.gson:gson:${gson_version}"
+	testImplementation "at.yawk.lz4:lz4-java:${lz4_version}"
+	testImplementation "net.jqwik:jqwik:${jqwik_version}"
+	testImplementation "org.slf4j:slf4j-api:${slf4j_version}"
+}
+
+tasks.named('test') {
+	// PasswordHasherBusyTest calibrates Argon2 memory until one hash takes about 3 s; on fast machines that needs
+	// several hundred MiB per hash (two run at once), more than the default test heap of 512 MiB.
+	maxHeapSize = '2g'
+}
